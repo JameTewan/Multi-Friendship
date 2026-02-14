@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Friendship Book</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Carter+One&family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- Themes System --- */
+        :root { --main-color: #111; --bg-color: #fff; --accent: #111; --paper: #fff; }
+        
+        body.theme-default { --main-color: #111; --bg-color: #f4f4f4; --accent: #333; --paper: #fff; }
+        body.theme-pink { --main-color: #d63384; --bg-color: #ffe6f2; --accent: #ff69b4; --paper: #fff0f5; }
+        body.theme-blue { --main-color: #055160; --bg-color: #cff4fc; --accent: #0dcaf0; --paper: #e0f7fa; }
+        body.theme-retro { --main-color: #5c4033; --bg-color: #faebd7; --accent: #8b4513; --paper: #fdf5e6; }
+
+        body { 
+            font-family: 'Mali', cursive; background-color: var(--bg-color); color: var(--main-color); overflow: hidden; 
+            transition: background-color 0.5s;
+        }
+        
+        /* Manga/Flipbook Styles */
+        .manga-box { background: var(--paper); border: 3px solid var(--main-color); box-shadow: 4px 4px 0px var(--accent); }
+        .manga-page { background: var(--paper); border: 4px solid var(--main-color); position: relative; overflow: hidden; }
+        .speed-lines { background: repeating-conic-gradient(from 0deg, transparent 0deg 10deg, rgba(0,0,0,0.03) 10deg 12deg); }
+        .screentone { background-image: radial-gradient(var(--main-color) 1px, transparent 1px); background-size: 4px 4px; opacity: 0.1; }
+
+        /* Animation */
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Theme Selector */
+        .theme-opt { border: 2px solid #ddd; cursor: pointer; transition: 0.2s; }
+        .theme-opt.selected { border-color: black; transform: scale(1.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        /* Utility */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="h-screen flex flex-col relative overflow-hidden theme-default">
+
+    <div class="flex justify-between items-center z-50 h-16 shrink-0 bg-white border-b-4 border-[var(--main-color)] px-4 shadow-md w-full">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="window.location.href=window.location.pathname">
+            <div class="bg-[var(--main-color)] text-white w-10 h-10 flex items-center justify-center font-comic text-2xl rotate-3 rounded">51</div>
+            <span class="font-comic text-xl lg:text-2xl text-[var(--main-color)] uppercase">มาเขียน Friendship กันน</span>
+        </div>
+        <div class="flex gap-2 items-center">
+            <span id="page-indicator" class="hidden sm:block font-bold text-sm bg-[var(--main-color)] text-white px-3 py-1 skew-x-[-10deg]">ปกสมุดด</span>
+            <button id="btn-share" onclick="shareBook()" class="hidden manga-box px-3 py-1 font-bold text-sm hover:-translate-y-1"><i class="fas fa-share-alt"></i> แชร์ไปให้เพื่อนเขียนเลยย</button>
+            <button id="btn-draw" onclick="openEntryModal()" class="hidden manga-box px-3 py-1 font-bold text-sm bg-[var(--main-color)] text-white hover:bg-white hover:text-black transition"><i class="fas fa-pen-nib"></i> เขียนให้โหน่ยย</button>
+        </div>
+    </div>
+
+    <div id="main-stage" class="flex-1 w-full relative flex items-center justify-center p-2 lg:p-4 overflow-hidden">
+        <button onclick="prevPage()" id="btn-prev" class="hidden absolute left-2 lg:left-8 top-1/2 -translate-y-1/2 z-40 bg-[var(--main-color)] text-white w-12 h-12 rounded-full border-4 border-white shadow-lg flex items-center justify-center hover:scale-110"><i class="fas fa-chevron-left"></i></button>
+        <button onclick="nextPage()" id="btn-next" class="hidden absolute right-2 lg:right-8 top-1/2 -translate-y-1/2 z-40 bg-[var(--main-color)] text-white w-12 h-12 rounded-full border-4 border-white shadow-lg flex items-center justify-center hover:scale-110"><i class="fas fa-chevron-right"></i></button>
+
+        <div id="book-content" class="relative w-full lg:max-w-6xl h-full max-h-[850px] flex items-center justify-center transition-opacity duration-500">
+            </div>
+    </div>
+
+    <div id="create-modal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md p-6 border-[6px] border-black shadow-[10px_10px_0px_white] relative">
+            <h2 class="font-comic text-3xl text-center mb-6">NEW BOOK</h2>
+            <form id="create-form" class="space-y-4">
+                <div>
+                    <label class="font-bold text-xs">BOOK NAME</label>
+                    <input type="text" name="bookName" required class="w-full border-4 border-black p-2 font-bold text-lg" placeholder="">
+                </div>
+                <div>
+                    <label class="font-bold text-xs">THEME</label>
+                    <div class="grid grid-cols-4 gap-2 mt-1">
+                        <div onclick="setTheme('theme-default')" class="theme-opt h-10 bg-gray-100 flex items-center justify-center border-black selected" data-t="theme-default"></div>
+                        <div onclick="setTheme('theme-pink')" class="theme-opt h-10 bg-pink-200 flex items-center justify-center border-black" data-t="theme-pink"></div>
+                        <div onclick="setTheme('theme-blue')" class="theme-opt h-10 bg-cyan-200 flex items-center justify-center border-black" data-t="theme-blue"></div>
+                        <div onclick="setTheme('theme-retro')" class="theme-opt h-10 bg-orange-200 flex items-center justify-center border-black" data-t="theme-retro"></div>
+                    </div>
+                    <input type="hidden" name="theme" id="input-theme" value="theme-default">
+                </div>
+                <div>
+                    <label class="font-bold text-xs">ภาพปกก</label>
+                    <div onclick="document.getElementById('cover-file').click()" class="border-4 border-dashed border-black h-32 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 relative overflow-hidden bg-white">
+                        <img id="cover-preview" class="absolute inset-0 w-full h-full object-cover hidden">
+                        <i class="fas fa-camera text-2xl"></i>
+                    </div>
+                    <input type="file" id="cover-file" accept="image/*" class="hidden" onchange="previewImg(event, 'cover-preview', 'coverBase64')">
+                    <input type="hidden" name="coverBase64" id="coverBase64">
+                </div>
+                <button type="submit" id="btn-create" class="w-full bg-black text-white font-bold py-3 text-xl border-4 border-black hover:bg-white hover:text-black transition-all shadow-[4px_4px_0px_#888]">สร้างเลย!!</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="entry-modal" class="fixed inset-0 bg-white/90 z-50 hidden flex items-end lg:items-center justify-center lg:p-4">
+        <div class="bg-white border-[6px] border-[var(--main-color)] w-full lg:max-w-md h-[90vh] lg:h-auto shadow-2xl flex flex-col rounded-t-2xl lg:rounded-none relative">
+            <div class="bg-[var(--main-color)] p-4 text-white flex justify-between items-center">
+                <h3 class="font-comic text-xl">เขียนข้อความเลยย</h3>
+                <button onclick="document.getElementById('entry-modal').classList.add('hidden')" class="text-2xl font-bold">&times;</button>
+            </div>
+            <form id="entry-form" class="p-6 space-y-4 flex-1 overflow-y-auto">
+                <div class="flex gap-2">
+                    <input type="text" name="name" required placeholder="ชื่อ..." class="flex-1 border-4 border-[var(--main-color)] p-2 font-bold bg-[var(--paper)]">
+                    <input type="text" name="room" placeholder="ห้อง..." class="w-1/3 border-4 border-[var(--main-color)] p-2 font-bold bg-[var(--paper)]">
+                </div>
+                <textarea name="message" required placeholder="เขียนข้อความ..." class="w-full h-32 border-4 border-[var(--main-color)] p-2 font-medium bg-[var(--paper)] resize-none"></textarea>
+                
+                <div class="grid grid-cols-3 gap-2 border-2 border-dashed border-[var(--main-color)] p-2">
+                     <select name="contactType" class="bg-[var(--main-color)] text-white font-bold item-center"><option>IG</option><option>FB</option><option>LINE</option></select>
+                     <input type="text" name="contactValue" class="col-span-2 border-b-2 border-[var(--main-color)] bg-transparent outline-none">
+                </div>
+
+                <div onclick="document.getElementById('entry-file').click()" class="border-4 border-[var(--main-color)] h-24 flex items-center justify-center cursor-pointer relative overflow-hidden bg-[var(--paper)]">
+                    <img id="entry-preview" class="absolute inset-0 w-full h-full object-cover hidden">
+                    <span class="font-bold text-[var(--main-color)]"><i class="fas fa-image"></i> ADD PHOTO</span>
+                </div>
+                <input type="file" id="entry-file" accept="image/*" class="hidden" onchange="previewImg(event, 'entry-preview', 'entryBase64')">
+                <input type="hidden" name="photoBase64" id="entryBase64">
+                
+                <button type="submit" id="btn-submit" class="w-full bg-[var(--main-color)] text-white py-3 font-bold text-xl border-4 border-[var(--main-color)] hover:bg-white hover:text-[var(--main-color)] transition-all">SAVE</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- ⚠️ ใส่ URL ของคุณแล้วครับ ---
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZbk2wpMgarZjoo8pD-7EBYy6uVV8aCHaFUamkAbaieD-ppCAa0nl6Y4NizFPl0ez4/exec'; 
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const bookId = urlParams.get('id');
+        
+        let entries = [];
+        let bookMeta = null;
+        let currentPage = 0;
+        let viewMode = window.innerWidth < 1024 ? 'mobile' : 'desktop';
+
+        // --- Init ---
+        async function init() {
+            if (!bookId) {
+                showLanding();
+            } else {
+                document.getElementById('book-content').innerHTML = `<div class="animate-bounce font-comic text-2xl">LOADING BOOK...</div>`;
+                await fetchBook();
+            }
+        }
+
+        function showLanding() {
+            document.getElementById('page-indicator').style.display = 'none';
+            document.getElementById('book-content').innerHTML = `
+                <div class="text-center p-8 border-4 border-black bg-white shadow-[10px_10px_0px_#000] max-w-lg animate-bounce-in">
+                    <h1 class="font-comic text-6xl lg:text-6xl mb-4 leading-none">FRIENDSHIP</h1>
+                    <p class="font-bold text-gray-500 mb-8 text-xl">สร้างสมุดเพื่อร่วมเก็บความทรงจำกันน</p>
+                    <button onclick="document.getElementById('create-modal').classList.remove('hidden')" class="bg-black text-white px-8 py-4 font-bold text-2xl border-4 border-black hover:bg-white hover:text-black transition-all shadow-lg transform hover:-translate-y-1">
+                        + สร้างเลยย
+                    </button>
+                </div>
+            `;
+        }
+
+        async function fetchBook() {
+            try {
+                const res = await fetch(`${GOOGLE_SCRIPT_URL}?bookId=${bookId}`);
+                const data = await res.json();
+                
+                if (data.metadata) {
+                    bookMeta = data.metadata;
+                    entries = data.entries.reverse();
+                    
+                    document.body.className = `h-screen flex flex-col relative overflow-hidden ${bookMeta.theme || 'theme-default'}`;
+                    document.getElementById('btn-share').classList.remove('hidden');
+                    document.getElementById('btn-draw').classList.remove('hidden');
+                    
+                    renderBook();
+                } else {
+                    alert('Book not found!');
+                    window.location.href = window.location.pathname;
+                }
+            } catch (e) { console.error(e); alert('Error loading book'); }
+        }
+
+        // --- Core Flipbook Logic ---
+        function renderBook() {
+            const container = document.getElementById('book-content');
+            const totalPages = Math.ceil(entries.length / (viewMode === 'desktop' ? 2 : 1));
+            
+            // Update UI Controls
+            document.getElementById('page-indicator').innerText = currentPage === 0 ? 'COVER' : `VOL. ${currentPage} / ${totalPages || 1}`;
+            document.getElementById('btn-prev').classList.toggle('hidden', currentPage === 0);
+            document.getElementById('btn-next').classList.toggle('hidden', currentPage >= totalPages && currentPage !== 0);
+
+            // 1. Cover Page
+            if (currentPage === 0) {
+                const coverImg = bookMeta.coverUrl || 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=800';
+                container.innerHTML = `
+                    <div class="relative w-full lg:w-[480px] h-full fade-in p-4 flex items-center justify-center">
+                        <div class="bg-[var(--paper)] w-full h-full border-[6px] border-[var(--main-color)] shadow-[12px_12px_0px_rgba(0,0,0,0.2)] flex flex-col relative overflow-hidden">
+                            <div class="absolute inset-0 screentone z-0"></div>
+                            <div class="absolute left-0 top-0 bottom-0 w-4 bg-black/5 border-r border-[var(--main-color)] z-20"></div>
+                            
+                            <div class="z-10 text-center pt-8 pb-4 border-b-4 border-[var(--main-color)] bg-[var(--paper)]">
+                                <h1 class="font-comic text-4xl lg:text-5xl leading-none text-[var(--main-color)] uppercase break-words px-4">${bookMeta.bookName}</h1>
+                            </div>
+                            
+                            <div class="flex-1 m-4 border-4 border-[var(--main-color)] relative bg-gray-200 overflow-hidden group cursor-pointer" onclick="nextPage()">
+                                <img src="${coverImg}" class="w-full h-full object-cover transition duration-700 group-hover:scale-110">
+                                <div class="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition">
+                                    <span class="bg-white px-4 py-2 font-bold border-2 border-black transform -rotate-3">CLICK TO OPEN</span>
+                                </div>
+                            </div>
+                            
+                            <div class="p-3 text-center bg-[var(--main-color)] text-white">
+                                <p class="font-bold text-sm tracking-widest">${entries.length} MEMORIES COLLECTED</p>
+                            </div>
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            // 2. Inner Pages (Spread)
+            const startIndex = (currentPage - 1) * (viewMode === 'desktop' ? 2 : 1);
+            const leftData = entries[startIndex];
+            const rightData = viewMode === 'desktop' ? entries[startIndex + 1] : null;
+
+            container.innerHTML = `
+                <div class="relative flex flex-col lg:flex-row w-full h-full lg:max-w-5xl fade-in bg-[var(--paper)] lg:border-[6px] border-[var(--main-color)] lg:shadow-[15px_15px_0px_rgba(0,0,0,0.2)]">
+                    ${viewMode === 'desktop' ? `<div class="absolute left-1/2 top-0 bottom-0 w-0 border-r-2 border-[var(--main-color)] border-dashed z-10"></div>` : ''}
+                    <div class="${viewMode === 'desktop' ? 'w-1/2' : 'w-full flex-1'} h-full relative p-3 lg:p-4 overflow-hidden border-b-4 lg:border-b-0 border-[var(--main-color)] lg:border-r-0">
+                        ${renderPage(leftData)}
+                    </div>
+                    ${viewMode === 'desktop' ? `<div class="w-1/2 h-full relative p-4 overflow-hidden">${renderPage(rightData)}</div>` : ''}
+                </div>`;
+        }
+
+        function renderPage(data) {
+            if (!data) return `<div class="w-full h-full flex items-center justify-center border-4 border-[var(--main-color)] screentone opacity-50"><h3 class="font-comic text-2xl bg-white p-2 border-2 border-[var(--main-color)]">EMPTY</h3></div>`;
+            const avatar = data.photoUrl || `https://api.dicebear.com/7.x/micah/svg?seed=${data.name}`;
+            
+            return `
+                <div class="w-full h-full flex flex-col relative">
+                    <div class="flex flex-row h-[35%] min-h-[140px] mb-3 border-4 border-[var(--main-color)] shadow-[4px_4px_0px_rgba(0,0,0,0.1)] bg-white">
+                        <div class="w-[40%] border-r-4 border-[var(--main-color)] relative overflow-hidden bg-gray-100 flex items-center justify-center">
+                            <img src="${avatar}" class="w-full h-full object-cover">
+                        </div>
+                        <div class="w-[60%] p-2 flex flex-col justify-center relative overflow-hidden">
+                            <div class="absolute inset-0 speed-lines opacity-30 pointer-events-none"></div>
+                            <h3 class="font-comic text-xl lg:text-2xl uppercase font-bold text-[var(--main-color)] truncate">${data.name}</h3>
+                            <div class="flex items-center gap-2 mb-1"><span class="text-xs font-bold bg-[var(--main-color)] text-white px-2 rounded-sm">ROOM ${data.room}</span></div>
+                            <div class="text-[10px] font-mono mt-auto pt-1 w-full text-right opacity-60">${new Date(data.timestamp).toLocaleDateString('th-TH')}</div>
+                        </div>
+                    </div>
+                    <div class="flex-1 relative flex flex-col justify-between overflow-hidden border-4 border-[var(--main-color)] bg-white p-4">
+                         <div class="absolute inset-0 screentone z-0"></div>
+                         <div class="relative z-10 h-full overflow-y-auto no-scrollbar flex items-center justify-center text-center">
+                            <p class="font-bold text-lg lg:text-xl font-mali leading-relaxed text-[var(--main-color)]">"${data.message}"</p>
+                         </div>
+                    </div>
+                    <div class="flex justify-end mt-2">
+                        <div class="text-xs font-bold border-2 border-[var(--main-color)] px-2 py-1 bg-white rounded shadow-[2px_2px_0px_rgba(0,0,0,0.1)]">
+                            <i class="fas fa-comment-dots"></i> ${data.contactType}: ${data.contactValue}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        // --- Logic: Creates & Submits ---
+        function setTheme(t) {
+            document.querySelectorAll('.theme-opt').forEach(el => el.classList.remove('selected'));
+            document.querySelector(`[data-t="${t}"]`).classList.add('selected');
+            document.getElementById('input-theme').value = t;
+        }
+
+        document.getElementById('create-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-create'); btn.innerHTML = 'CREATING...';
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.action = 'createBook';
+            data.bookId = 'book_' + Math.random().toString(36).substr(2, 9);
+            
+            try {
+                await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+                window.location.search = `?id=${data.bookId}`;
+            } catch (err) { alert('Error'); btn.innerHTML = 'TRY AGAIN'; }
+        });
+
+        document.getElementById('entry-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit'); btn.innerHTML = 'SAVING...';
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.action = 'entry'; data.bookId = bookId;
+            
+            try {
+                await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+                alert('Saved!'); window.location.reload();
+            } catch (err) { alert('Error'); btn.innerHTML = 'PUBLISH'; }
+        });
+
+        // --- Utils ---
+        function previewImg(e, imgId, inputId) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                document.getElementById(imgId).src = ev.target.result;
+                document.getElementById(imgId).classList.remove('hidden');
+                document.getElementById(inputId).value = ev.target.result;
+            }
+            reader.readAsDataURL(file);
+        }
+        function nextPage() { currentPage++; renderBook(); }
+        function prevPage() { if(currentPage > 0) currentPage--; renderBook(); }
+        function openEntryModal() { document.getElementById('entry-modal').classList.remove('hidden'); }
+        function shareBook() { navigator.clipboard.writeText(window.location.href); alert('Link Copied!'); }
+        
+        window.addEventListener('resize', () => { viewMode = window.innerWidth < 1024 ? 'mobile' : 'desktop'; renderBook(); });
+        init();
+    </script>
+</body>
+</html>
